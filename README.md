@@ -46,6 +46,8 @@ Built entirely through NOXMFD's public extension API (see
 - **Toggles:** GCAS (with warning and PULL UP), A/THR, AB/BRK, JAM, FBW OFF (single player) and ALS
   autoland. FBW OFF and ALS are guarded: a confirming second tap turns them on, one tap turns them
   back off.
+- **Fills the pane:** the page reflows from tall 1:3 split panes to wide 2:1 displays, keeping the
+  tapes and AP controls readable instead of letterboxing a fixed square.
 - Works alongside NOAutopilot's F8 window and keybinds. Without NOAutopilot, or with a version it
   can't read, the page says why instead of breaking.
 
