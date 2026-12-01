@@ -88,6 +88,15 @@ the centre, and every on/off control drawn as a lit pushbutton. It uses NOXMFD's
 green, amber for pending, red for destructive, Share Tech Mono). Values are illustrative, and it
 shows a multiplayer session (FBW OFF locked, host-rules note in the footer).
 
+The page fills whatever pane NOXMFD mounts it in instead of scaling a fixed square. In tall or
+narrow panes (down to about 1:3) the speed and altitude columns narrow but stay on the sides, with
+the roll limit, AP ring and APPLY/SYNC still between them; at very narrow widths a compact version
+of the same three-column row shrinks the readouts and controls rather than stacking, so an iPad
+split pane keeps the 1:1 arrangement. In wide panes (from 6:5, and at least 1,000 px wide) the nav
+strip and system toggles move into a right-hand rail and the centre cluster scales up, reaching
+2:1 without letterboxing. The SVG tapes redraw at their measured pixel size, so labels and tape
+ranges follow the pane rather than a canned 900x900 canvas.
+
 The other files in `images/` are alternatives that were considered: `alt-a-glareshield` (a
 real-jet autopilot panel with knobs), `alt-b-gauges` (round dials in NOXMFD's AVN style),
 `alt-c-hud-tapes` (the chosen layout with outlined toggles), and the `phase1`/`phase2` tile

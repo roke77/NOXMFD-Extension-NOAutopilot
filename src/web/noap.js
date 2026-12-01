@@ -8,88 +8,143 @@ const F = window.NoApFormat;
 const $ = (id) => document.getElementById(id);
 const r1 = (v) => Math.round(v * 10) / 10;
 
-// ── canvas fit ──────────────────────────────────────────────────────────────────────────────
-const STAGE = 900;
-function fitStage() {
-  const s = Math.min(innerWidth, innerHeight) / STAGE;
-  $('stage').style.transform =
-    `translate(${(innerWidth - STAGE * s) / 2}px, ${(innerHeight - STAGE * s) / 2}px) scale(${s})`;
+// ── responsive fit ──────────────────────────────────────────────────────────────────────────
+// The page reflows in CSS (noap.css); the tapes are SVG, so each one draws in the pixel box it was
+// given. Scaling a fixed viewBox instead would either distort the text or letterbox the marks.
+const clampPx = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// The last slice and unit system, kept so a resize can redraw between telemetry frames.
+let last = null, lastMetric = false;
+function svgSize(svg) {
+  const r = svg.getBoundingClientRect();
+  const w = Math.max(60, r.width), h = Math.max(60, r.height);
+  const vb = svg.viewBox.baseVal;
+  if (vb.width !== w || vb.height !== h) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  return { w, h };
 }
-addEventListener('resize', fitStage);
-fitStage();
+// A pane resize can land between telemetry frames (or before the first one), so redraw from the last
+// slice as soon as the layout changes instead of waiting for the stream.
+function refitTapes() { if (last) render(last, lastMetric); }
+addEventListener('resize', refitTapes);
+if (window.ResizeObserver) new ResizeObserver(refitTapes).observe($('stage'));
 
 // ── tapes ───────────────────────────────────────────────────────────────────────────────────
 // Scales per unit system: speed labels every 20 kt or 40 km/h, altitude every 500 ft or 200 m,
 // both 80 px / 40 px apart, matching the mockup's spacing.
-const TAPE_HALF = 165;
 const SPD = { imp: { px: 4, step: 10, label: 20 }, met: { px: 2, step: 20, label: 40 } };
 const ALT = { imp: { px: 0.08, step: 100, label: 500 }, met: { px: 0.2, step: 40, label: 200 } };
 
 // Labels next to the readout box are left out, as in the mockup, so none peeks out behind it.
-function speedTape(cur, tgt, box, metric, pend) {
+function speedTape(cur, tgt, txt, metric, pend) {
+  const { w, h } = svgSize($('spd-g').ownerSVGElement);
   const k = metric ? SPD.met : SPD.imp;
+  const cy = h / 2, half = cy - 4;
+  // On a narrow column (an iPad pane is only ~50 CSS px per tape) the readout becomes a plain
+  // full-width rectangle and tick labels drop out, so the value stays legible instead of shrinking.
+  const narrow = w < 90, showLabels = narrow ? w >= 44 : w >= 72;
+  const fs = r1(clampPx(Math.min(w * (narrow ? 0.16 : 0.125), h * 0.052), narrow ? 8 : 10, 20));
+  const boxH = clampPx(h * (narrow ? 0.075 : 0.11), narrow ? 16 : 34, 56), hb = boxH / 2;
+  const tickIn = narrow ? w - 4 : w - 12, tickOut = narrow ? w - 12 : w - 26;
   let g = '';
   if (cur != null) {
-    for (const m of F.tapeMarks(cur, k.px, k.step, TAPE_HALF - 4)) {
-      const y = r1(165 + m.y);
-      g += `<line class="tk-major" x1="112" y1="${y}" x2="124" y2="${y}" stroke-width="1.5"/>`;
-      if (m.v % k.label === 0 && m.v >= 0 && Math.abs(m.y) > 22) g += `<text class="tape-lbl" x="104" y="${y + 6}" font-size="17" text-anchor="end">${m.v}</text>`;
-    }
-    if (tgt != null) {
-      const b = F.tapeBug(tgt, cur, k.px, TAPE_HALF - 12);
-      g += b.off === 0
-        ? `<path class="bug${pend ? ' pend' : ''}" d="M126 ${r1(157 + b.y)}h10v16h-10l6-8z"/>`
-        : `<path class="chev${pend ? ' pend' : ''}" d="${b.off > 0 ? 'M120 14l8-10 8 10' : 'M120 316l8 10 8-10'}"/>`;
+    for (const m of F.tapeMarks(cur, k.px, k.step, half)) {
+      const y = r1(cy + m.y);
+      g += `<line class="tk-major" x1="${r1(tickOut)}" y1="${y}" x2="${r1(tickIn)}" y2="${y}" stroke-width="1.5"/>`;
+      if (showLabels && m.v % k.label === 0 && m.v >= 0 && Math.abs(m.y) > hb + 8) {
+        g += `<text class="tape-lbl" x="${r1(tickOut - 6)}" y="${r1(y + fs * 0.36)}" font-size="${fs}" text-anchor="end">${m.v}</text>`;
+      }
     }
   }
-  g += `<path class="box" d="M4 147h104l14 18-14 18H4z"/>`;
-  g += `<text class="box-txt" x="56" y="174" text-anchor="middle" font-size="${box.length > 4 ? 22 : 26}">${box}</text>`;
+  const boxW = narrow ? w - 8 : w - 12 - hb;
+  if (narrow) {
+    g += `<rect class="box" x="2" y="${r1(cy - hb)}" width="${r1(w - 4)}" height="${r1(boxH)}" rx="2"/>`;
+  } else {
+    g += `<path class="box" d="M4 ${r1(cy - hb)}h${r1(boxW)}l${r1(hb)} ${r1(hb)}l-${r1(hb)} ${r1(hb)}H4z"/>`;
+  }
+  const bfs = r1(clampPx(Math.min(boxH * 0.72, boxW / (txt.length * 0.62)), narrow ? 8 : 11, 42));
+  const bx = narrow ? w / 2 : 4 + boxW / 2;
+  g += `<text class="box-txt" x="${r1(bx)}" y="${r1(cy + bfs * 0.35)}" text-anchor="middle" font-size="${bfs}">${txt}</text>`;
+  // Drawn after the box: a narrow full-width readout would otherwise cover the target bug.
+  if (cur != null && tgt != null) {
+    const b = F.tapeBug(tgt, cur, k.px, half - 8);
+    g += b.off === 0
+      ? `<path class="bug${pend ? ' pend' : ''}" d="M${r1(w - 14)} ${r1(cy - 8 + b.y)}h10v16h-10l6-8z"/>`
+      : `<path class="chev${pend ? ' pend' : ''}" d="${b.off > 0 ? `M${r1(w - 27)} 16l8-10 8 10` : `M${r1(w - 27)} ${r1(h - 16)}l8 10 8-10`}"/>`;
+  }
   $('spd-g').innerHTML = g;
 }
 
 function altTape(cur, tgt, metric, pend) {
+  const { w, h } = svgSize($('alt-g').ownerSVGElement);
   const k = metric ? ALT.met : ALT.imp;
+  const cy = h / 2, half = cy - 2;
+  // Same narrow-column treatment as the speed tape: full-width readout and labels moved left.
+  const narrow = w < 90, showLabels = narrow ? w >= 44 : w >= 72;
+  const fs = r1(clampPx(w * (narrow ? 0.16 : 0.105), narrow ? 8 : 10, 17));
+  const boxH = clampPx(h * (narrow ? 0.075 : 0.115), narrow ? 16 : 34, 56), hb = boxH / 2;
+  const left = narrow ? 2 : 34, right = w - 2;
   let g = '';
   if (cur != null) {
-    for (const m of F.tapeMarks(cur, k.px, k.step, TAPE_HALF - 2)) {
-      const y = r1(165 + m.y);
+    for (const m of F.tapeMarks(cur, k.px, k.step, half)) {
+      const y = r1(cy + m.y);
       const major = m.v % k.label === 0;
-      g += `<line class="${major ? 'tk-major' : 'tk-minor'}" x1="16" y1="${y}" x2="${major ? 32 : 28}" y2="${y}" stroke-width="1.5"/>`;
-      if (major && Math.abs(m.y) > 24) g += `<text class="tape-lbl" x="38" y="${y + 5}" font-size="15">${m.v.toLocaleString('en-US')}</text>`;
-    }
-    if (tgt != null) {
-      const b = F.tapeBug(tgt, cur, k.px, TAPE_HALF - 12);
-      g += b.off === 0
-        ? `<path class="bug${pend ? ' pend' : ''}" d="M2 ${r1(157 + b.y)}h10l-6 8 6 8h-10z"/>`
-        : `<path class="chev${pend ? ' pend' : ''}" d="${b.off > 0 ? 'M14 12l8-10 8 10' : 'M14 318l8 10 8-10'}"/>`;
+      g += `<line class="${major ? 'tk-major' : 'tk-minor'}" x1="${narrow ? 2 : 14}" y1="${y}" x2="${narrow ? 8 : major ? 32 : 28}" y2="${y}" stroke-width="1.5"/>`;
+      if (showLabels && major && Math.abs(m.y) > hb + 8) {
+        // Narrow columns have no room at x=38, so labels move left of the (full-width) readout.
+        g += `<text class="tape-lbl" x="${narrow ? 10 : 38}" y="${r1(y + (narrow ? 8 : fs) * 0.35)}" font-size="${narrow ? 8 : fs}">${m.v.toLocaleString('en-US')}</text>`;
+      }
     }
   }
-  g += `<path class="box" d="M34 165l14-18h98v36H48z"/>`;
-  g += `<text class="box-txt" x="97" y="173" text-anchor="middle" font-size="23">${cur != null ? Math.round(cur).toLocaleString('en-US') : F.DASH}</text>`;
+  if (narrow) {
+    g += `<rect class="box" x="2" y="${r1(cy - hb)}" width="${r1(w - 4)}" height="${r1(boxH)}" rx="2"/>`;
+  } else {
+    g += `<path class="box" d="M${left} ${r1(cy)}l${r1(hb)} ${r1(-hb)}H${r1(right)}V${r1(cy + hb)}H${r1(left + hb)}z"/>`;
+  }
+  const txt = cur != null ? Math.round(cur).toLocaleString('en-US') : F.DASH;
+  const bfs = r1(clampPx(Math.min(boxH * 0.7, (right - left - hb - 6) / (txt.length * 0.62)), narrow ? 8 : 11, 38));
+  g += `<text class="box-txt" x="${r1((left + hb + right) / 2)}" y="${r1(cy + bfs * 0.35)}" text-anchor="middle" font-size="${bfs}">${txt}</text>`;
+  // After the box, so the full-width narrow readout cannot hide the target bug.
+  if (cur != null && tgt != null) {
+    const b = F.tapeBug(tgt, cur, k.px, half - 8);
+    g += b.off === 0
+      ? `<path class="bug${pend ? ' pend' : ''}" d="M2 ${r1(cy - 8 + b.y)}h10l-6 8 6 8H2z"/>`
+      : `<path class="chev${pend ? ' pend' : ''}" d="${b.off > 0 ? 'M14 16l8-10 8 10' : `M14 ${r1(h - 16)}l8 10 8-10`}"/>`;
+  }
   $('alt-g').innerHTML = g;
 }
 
-// Heading tape, 6 px per degree around the box at x = 230. The bug shows where the autopilot steers:
-// the bearing to the next waypoint in nav mode, else the course target.
+// Heading tape around the box in the middle. 6 px/degree on the 460 px design; wider tapes scale
+// the pixel spacing with their width so they keep the same ~±38° span and label spacing instead of
+// becoming a wall of numbers. The bug shows where the autopilot steers: the bearing to the next
+// waypoint in nav mode, else the course target.
 function headingTape(hdg, bug, pend) {
+  const { w, h } = svgSize($('hdg-g').ownerSVGElement);
+  const cx = w / 2, ppd = Math.max(4, w / 460 * 6);
+  const boxW = clampPx(w * 0.115, 40, 80), half = boxW / 2;
+  const boxH = clampPx(h * 0.32, 16, 34);
+  const labelFs = r1(clampPx(h * 0.2, 9, 18));
+  const boxFs = r1(clampPx(boxH * 0.8, 12, 26));
+  const tickTop = Math.max(boxH + 10, Math.min(boxH + 24, h - 16)), tickEnd = h - 8;
   let g = '';
   if (hdg != null) {
-    for (const m of F.hdgMarks(hdg, 6, 5, 222)) {
-      const x = r1(230 + m.x);
+    for (const m of F.hdgMarks(hdg, ppd, 5, cx - 8)) {
+      const x = r1(cx + m.x);
       const major = m.deg % 10 === 0;
-      g += `<line class="${major ? 'tk-major' : 'tk-minor'}" x1="${x}" y1="${major ? 48 : 54}" x2="${x}" y2="66" stroke-width="1.5"/>`;
-      if (major) g += `<text class="tape-lbl" x="${x}" y="44" font-size="15" text-anchor="middle">${String(m.deg).padStart(3, '0')}</text>`;
+      g += `<line class="${major ? 'tk-major' : 'tk-minor'}" x1="${x}" y1="${r1(tickTop)}" x2="${x}" y2="${r1(tickEnd)}" stroke-width="1.5"/>`;
+      if (major) {
+        g += `<text class="tape-lbl" x="${x}" y="${r1(tickTop - 4)}" font-size="${labelFs}" text-anchor="middle">${String(m.deg).padStart(3, '0')}</text>`;
+      }
     }
     if (bug != null) {
       // Off the tape's ends the bug pins there, drawn hollow.
-      const raw = 230 + F.angDiff(hdg, bug) * 6;
-      const pinned = Math.max(12, Math.min(448, raw));
+      const raw = cx + F.angDiff(hdg, bug) * ppd;
+      const pinned = Math.max(12, Math.min(w - 12, raw));
       const x = r1(pinned);
-      g += `<path class="bug${pinned === raw ? '' : ' hollow'}${pend ? ' pend' : ''}" d="M${x - 8} 76L${x} 67L${x + 8} 76Z"/>`;
+      g += `<path class="bug${pinned === raw ? '' : ' hollow'}${pend ? ' pend' : ''}" d="M${x - 8} ${r1(h)}L${x} ${r1(h - 9)}L${x + 8} ${r1(h)}Z"/>`;
     }
   }
-  g += `<path class="box" d="M203 2h54v24h-21l-6 7-6-7h-21z"/>`;
-  g += `<text class="box-txt" x="230" y="21" text-anchor="middle" font-size="19">${F.deg3(hdg)}</text>`;
+  const x0 = cx - half;
+  g += `<path class="box" d="M${r1(x0)} 2h${r1(boxW)}v${r1(boxH)}h-${r1(half - 6)}l-6 7-6-7h-${r1(half - 6)}z"/>`;
+  g += `<text class="box-txt" x="${r1(cx)}" y="${r1(2 + boxFs * 0.82)}" text-anchor="middle" font-size="${boxFs}">${F.deg3(hdg)}</text>`;
   $('hdg-g').innerHTML = g;
 }
 
@@ -157,9 +212,6 @@ function setLink(text, ok) {
   $('link-dot').className = 'dot ' + (ok ? 'ok' : 'bad');
   $('link-line').parentElement.classList.toggle('warn', !ok);
 }
-
-// The last slice and unit system, for the controls' step bases.
-let last = null, lastMetric = false;
 
 function render(s, metric) {
   last = s;

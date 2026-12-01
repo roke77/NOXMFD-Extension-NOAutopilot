@@ -1,5 +1,12 @@
 /* AP page, HUD tapes design (docs/noautopilot-plan.md, "Page design"). NOXMFD's theme tokens:
-   green = live/on, amber = pending/next/warning, red = alert or destructive, white = key legends. */
+   green = live/on, amber = pending/next/warning, red = alert or destructive, white = key legends.
+
+   The page fills whatever pane it is given instead of scaling a fixed square canvas: a fluid grid
+   that keeps the 1:1 cockpit row at every aspect, narrowing the speed/altitude columns in tall
+   panes (down to ~1:3), moving NAV/systems into a right-hand rail in wide ones (up to 2:1+), and
+   shrinking to a compact three-column variant at very narrow widths. Sizes track the pane's short
+   side with floors for legibility and touch, and the SVG tapes redraw at their measured size
+   (noap.js). */
 
 * { box-sizing: border-box; }
 
@@ -22,46 +29,77 @@ button:disabled { cursor: not-allowed; }
 /* Press feedback for every key and pushbutton, so a tap on a touchscreen visibly lands. */
 button:not(:disabled):active { background-color: rgba(var(--no-green-rgb), 0.18); }
 
-/* ponytail: the page is laid out on the mockup's fixed 900x900 canvas and scaled to fit the pane
-   (noap.js fitStage), so it matches the design exactly on the square MFD panes it's built for. A
-   very tall or wide pane letterboxes instead of reflowing; a responsive reflow is the upgrade. */
+/* ── stage ─────────────────────────────────────────────────────────────────────────────── */
+/* Named bands, not absolute positions: every child stretches to the space the pane has, so a tall
+   pane gives the extra height to the tapes and a wide one gives it to the rail. */
 .stage {
-  position: absolute; left: 0; top: 0;
-  width: 900px; height: 900px;
-  padding: 22px 28px;
-  display: flex; flex-direction: column; gap: 16px;
-  transform-origin: 0 0;
+  --gap: clamp(5px, 1.2vmin, 14px);
+  --fs-xs: clamp(10px, 1.05vmin + 3px, 13px);
+  --fs-sm: clamp(11px, 1.3vmin + 3px, 15px);
+  --fs-md: clamp(13px, 1.55vmin + 3px, 18px);
+  --fs-lg: clamp(16px, 2.2vmin + 2px, 24px);
+  --key-h: clamp(34px, 5.2vmin, 48px);
+  --key-hl: clamp(44px, 7vmin, 60px);
+  --edge-key-w: clamp(42px, 8vmin, 64px);
+  --ring: clamp(150px, 25vmin, 290px);
+  --bank-w: clamp(118px, 21vmin, 270px);
+
+  position: fixed; inset: 0;
+  padding: clamp(8px, 1.8vmin, 22px);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "hdg"
+    "mid"
+    "side"
+    "foot";
+  overflow: hidden;
 }
 
-.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.ico-sm { width: 18px; height: 18px; }
-.ico-md { width: 22px; height: 22px; }
-.ico-lg { width: 22px; height: 22px; }
-.ico-xl { width: 36px; height: 36px; stroke-width: 2; }
+.ico { width: clamp(16px, 2.2vmin, 22px); height: clamp(16px, 2.2vmin, 22px); fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ico-sm { width: clamp(14px, 1.9vmin, 18px); height: clamp(14px, 1.9vmin, 18px); }
+.ico-md { width: clamp(18px, 2.4vmin, 22px); height: clamp(18px, 2.4vmin, 22px); }
+.ico-lg { width: clamp(18px, 2.4vmin, 22px); height: clamp(18px, 2.4vmin, 22px); }
+.ico-xl { width: clamp(24px, 4.2vmin, 40px); height: clamp(24px, 4.2vmin, 40px); stroke-width: 2; }
 
 /* Plain keys: white legend on a dark outline, like the mockup's momentary buttons. */
-.key { border: 1px solid var(--no-white-dark); border-radius: 4px; color: var(--no-white); }
-.key-txt { width: 64px; height: 48px; font-size: 15px; letter-spacing: 2px; }
-.key-tall { width: 44px; height: 60px; }
-.key-wide { width: 100%; height: 44px; }
-.key-sq { width: 44px; height: 44px; }
-.key-sq48 { width: 48px; height: 48px; }
+.key { border: 1px solid var(--no-white-dark); border-radius: 4px; color: var(--no-white); min-width: 0; }
+.key-txt { width: var(--edge-key-w); height: var(--key-h); font-size: var(--fs-sm); letter-spacing: 1px; }
+.key-tall { width: clamp(34px, 6vmin, 44px); height: var(--key-hl); }
+.key-wide { width: 100%; height: var(--key-h); }
+.key-sq { width: clamp(30px, 4.8vmin, 44px); height: clamp(30px, 4.8vmin, 44px); flex: none; }
+.key-sq48 { width: clamp(36px, 5.6vmin, 48px); height: clamp(36px, 5.6vmin, 48px); flex: none; }
 .key.danger { border-color: var(--no-red); color: var(--no-red); }
 
-/* ── heading tape ──────────────────────────────────────────────────────── */
-.hdg-row { height: 76px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.hdg-tape { width: 460px; height: 76px; }
+/* ── heading tape ──────────────────────────────────────────────────────────────────────── */
+.hdg-row {
+  grid-area: hdg;
+  height: clamp(52px, 8.4vmin, 82px);
+  display: flex; align-items: center; justify-content: center;
+  gap: var(--gap); min-width: 0;
+}
+.hdg-tape { flex: 1 1 0; width: 0; height: 100%; min-width: 0; }
 
-/* ── tapes (shared SVG classes) ────────────────────────────────────────── */
-.mid { flex: 1; display: flex; gap: 20px; min-height: 0; }
-.col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.col-spd { width: 140px; }
-.col-alt { width: 150px; }
-.tape { width: 100%; height: 330px; }
-.tgt-read { height: 30px; display: flex; align-items: center; gap: 12px; font-size: 22px; color: var(--no-green); padding: 0 8px; border-radius: 4px; }
+/* ── tapes (shared SVG classes) ────────────────────────────────────────────────────────── */
+.mid {
+  grid-area: mid;
+  display: grid;
+  grid-template-columns: minmax(104px, 15%) minmax(0, 1fr) minmax(112px, 16%);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "spd ctr alt";
+  gap: var(--gap);
+  min-width: 0; min-height: 0;
+}
+.col { display: flex; flex-direction: column; align-items: stretch; gap: clamp(3px, 0.8vmin, 8px); min-width: 0; min-height: 0; }
+.col-spd { grid-area: spd; }
+.col-alt { grid-area: alt; }
+.tape { width: 100%; flex: 1 1 auto; min-height: 0; display: block; }
+.tgt-read { width: 100%; height: clamp(26px, 3.6vmin, 34px); display: flex; align-items: center; justify-content: center; gap: clamp(6px, 1.4vmin, 12px); font-size: var(--fs-lg); color: var(--no-green); padding: 0 4px; border-radius: 4px; flex: none; }
 .tgt-val { display: flex; align-items: center; gap: 6px; }
 /* Keypad glyph: marks the two target readouts that open the keypad. */
-.kp-ico { width: 20px; height: 20px; fill: var(--no-white-dim); flex: none; }
+.kp-ico { width: clamp(14px, 2vmin, 20px); height: clamp(14px, 2vmin, 20px); fill: var(--no-white-dim); flex: none; }
 .tgt-read.pend .kp-ico { fill: var(--no-amber); }
 .tgt-read.off { color: var(--no-green-dim); }
 .tgt-read.pend { color: var(--no-amber); }
@@ -79,18 +117,19 @@ button:not(:disabled):active { background-color: rgba(var(--no-green-rgb), 0.18)
 .chev { fill: none; stroke: var(--no-green); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .chev.pend { stroke: var(--no-amber); }
 
-.seg { width: 100%; display: flex; border: 1px solid var(--no-white-dark); border-radius: 4px; overflow: hidden; }
-.seg button { flex: 1; height: 42px; font-size: 16px; letter-spacing: 2px; color: var(--no-white-dim); }
+.seg { width: 100%; display: flex; border: 1px solid var(--no-white-dark); border-radius: 4px; overflow: hidden; flex: none; }
+.seg button { flex: 1; height: clamp(32px, 4.6vmin, 42px); font-size: var(--fs-sm); letter-spacing: 1px; color: var(--no-white-dim); }
 .seg button.on { background: var(--no-green); color: var(--no-ink); }
 
-.vs-row { width: 100%; display: flex; align-items: center; justify-content: space-between; }
-.vs-read { display: flex; flex-direction: column; align-items: center; line-height: 1; font-size: 18px; }
-.vs-lbl { font-size: 11px; letter-spacing: 2px; color: var(--no-white-dim); }
+.vs-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; }
+.vs-read { display: flex; flex-direction: column; align-items: center; line-height: 1; font-size: var(--fs-md); min-width: 0; }
+.vs-lbl { font-size: var(--fs-xs); letter-spacing: 1px; color: var(--no-white-dim); }
+.vs-read .pend { color: var(--no-amber); }
 
-/* ── centre ────────────────────────────────────────────────────────────── */
-.centre { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
-.bank-row { display: flex; align-items: center; gap: 10px; }
-.bank { width: 220px; height: 100px; }
+/* ── centre ────────────────────────────────────────────────────────────────────────────── */
+.centre { grid-area: ctr; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
+.bank-row { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1vmin, 10px); max-width: 100%; }
+.bank { width: var(--bank-w); height: auto; aspect-ratio: 200 / 91; flex: 0 1 auto; min-width: 0; }
 .bank-arc { fill: none; stroke: var(--no-green-dark); stroke-width: 2; }
 .bank-ticks line { stroke: var(--no-green); stroke-width: 2; }
 .bank-lim { stroke: var(--no-green); stroke-width: 6; }
@@ -98,32 +137,36 @@ button:not(:disabled):active { background-color: rgba(var(--no-green-rgb), 0.18)
 .bank-txt { fill: var(--no-green); font-size: 20px; font-family: var(--no-font); }
 .bank-txt.pend { fill: var(--no-amber); }
 .bank-lim.pend { stroke: var(--no-amber); }
-.vs-read .pend { color: var(--no-amber); }
 
-.ring-halo { padding: 10px; border: 1px solid var(--no-green-dark); border-radius: 50%; }
+.ring-halo { padding: clamp(5px, 1vmin, 10px); border: 1px solid var(--no-green-dark); border-radius: 50%; display: flex; flex: none; }
 .ap-ring {
-  width: 204px; height: 204px; border-radius: 50%;
-  border: 3px solid var(--no-white-dark); color: var(--no-green-dim);
-  flex-direction: column; gap: 4px;
+  width: var(--ring); height: var(--ring); border-radius: 50%;
+  border: clamp(2px, calc(var(--ring) * 0.014), 5px) solid var(--no-white-dark);
+  color: var(--no-green-dim); flex-direction: column;
+  gap: clamp(3px, calc(var(--ring) * 0.02), 10px);
+}
+.ap-ring .ico-xl {
+  width: clamp(24px, calc(var(--ring) * 0.16), 84px);
+  height: clamp(24px, calc(var(--ring) * 0.16), 84px);
 }
 .ap-ring.engaged {
   border-color: var(--no-green); color: var(--no-green);
   box-shadow: 0 0 26px rgba(var(--no-green-rgb), 0.35), inset 0 0 26px rgba(var(--no-green-rgb), 0.18);
 }
-.ap-big { font-size: 52px; line-height: 1; }
-.ap-sub { font-size: 14px; letter-spacing: 4px; color: var(--no-green-dim); }
+.ap-big { font-size: clamp(22px, calc(var(--ring) * 0.27), 120px); line-height: 1; }
+.ap-sub { font-size: clamp(9px, calc(var(--ring) * 0.06), 26px); letter-spacing: 2px; color: var(--no-green-dim); }
 
-.apply-row { display: flex; gap: 12px; }
-.act-apply, .act-sync { height: 56px; gap: 10px; font-size: 18px; letter-spacing: 3px; }
-.act-apply { width: 180px; border-color: var(--no-amber); color: var(--no-amber); }
-.act-sync { width: 140px; }
+.apply-row { display: flex; gap: var(--gap); width: 100%; justify-content: center; flex: none; }
+.act-apply, .act-sync { height: clamp(42px, 6.4vmin, 58px); gap: clamp(6px, 1.4vmin, 10px); font-size: var(--fs-md); letter-spacing: 2px; }
+.act-apply { width: clamp(112px, 18vmin, 180px); border-color: var(--no-amber); color: var(--no-amber); }
+.act-sync { width: clamp(92px, 14vmin, 140px); }
 .badge {
   min-width: 22px; height: 22px; border-radius: 11px; background: var(--no-amber); color: var(--no-ink);
   font-size: 14px; letter-spacing: 0; display: flex; align-items: center; justify-content: center;
 }
 .badge[hidden] { display: none; }
 
-/* ── lit pushbuttons ───────────────────────────────────────────────────── */
+/* ── lit pushbuttons ───────────────────────────────────────────────────────────────────── */
 /* A light bar that is green when on and dark when off; amber/red for GCAS warning/pull-up. */
 .lit { border: 1px solid var(--no-white-dark); border-radius: 4px; background: #080b08; color: var(--no-white); }
 .lit .bar { background: #1f261f; flex: none; }
@@ -138,49 +181,57 @@ button:not(:disabled):active { background-color: rgba(var(--no-green-rgb), 0.18)
 @keyframes armed-blink { 50% { opacity: 0.25; } }
 .lit:disabled .bar { background: #121512; box-shadow: none; }
 
-.lit-row { height: 48px; padding: 0 13px; gap: 9px; font-size: 17px; letter-spacing: 2px; }
-.lit-row .bar { width: 5px; height: 24px; }
-.lit-col { flex: 1; height: 72px; flex-direction: column; gap: 10px; }
-.lit-col .bar { width: 52px; height: 6px; }
-.lit-lbl { display: flex; align-items: center; gap: 8px; font-size: 16px; letter-spacing: 2px; }
+.lit-row { height: clamp(38px, 5.4vmin, 48px); padding: 0 clamp(8px, 1.4vmin, 13px); gap: clamp(5px, 1.2vmin, 9px); font-size: var(--fs-sm); letter-spacing: 1px; }
+.lit-row .bar { width: 5px; height: clamp(18px, 3vmin, 24px); }
+.lit-col { flex: 1 1 92px; height: clamp(52px, 8.6vmin, 76px); flex-direction: column; gap: clamp(4px, 1vmin, 10px); min-width: 0; }
+.lit-col .bar { width: clamp(34px, 7vmin, 52px); height: 6px; }
+.lit-lbl { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1vmin, 8px); font-size: var(--fs-sm); letter-spacing: 1px; white-space: nowrap; }
 
-/* ── nav strip ─────────────────────────────────────────────────────────── */
+/* ── right/bottom rail: nav strip + system toggles ────────────────────────────────────── */
+.side { grid-area: side; display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+
 .nav-strip {
-  height: 68px; display: flex; align-items: center; gap: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap);
+  min-height: clamp(48px, 6.6vmin, 68px); padding: clamp(2px, 0.6vmin, 6px) 0;
   border-top: 1px solid var(--no-panel-border); border-bottom: 1px solid var(--no-panel-border);
+  flex: none;
 }
-.pips { width: 140px; height: 30px; flex: none; }
+.pips { width: clamp(100px, 16vmin, 170px); height: clamp(26px, 4.2vmin, 36px); flex: none; }
 .pip-line { stroke: var(--no-green); stroke-width: 2; }
 .pip { fill: var(--no-bg); stroke: var(--no-green); stroke-width: 2; }
 .pip.next { fill: var(--no-amber); stroke: none; }
 .pip-more, .pip-none { fill: var(--no-green-dim); font-size: 13px; font-family: var(--no-font); }
-.nav-next { display: flex; align-items: baseline; gap: 8px; color: var(--no-amber); }
-.nav-next-d { font-size: 24px; }
-.nav-next-t { font-size: 16px; }
-.nav-total { display: flex; align-items: baseline; gap: 8px; color: var(--no-green-dim); }
-.nav-total-d { font-size: 18px; }
-.nav-total-t { font-size: 14px; }
-.grow { flex: 1; }
+.nav-info { display: flex; align-items: baseline; flex-wrap: wrap; gap: clamp(6px, 1.6vmin, 24px); min-width: 0; }
+.nav-next { display: flex; align-items: baseline; gap: clamp(4px, 1vmin, 8px); color: var(--no-amber); min-width: 0; }
+.nav-next-d { font-size: clamp(18px, 2.8vmin, 26px); }
+.nav-next-t { font-size: var(--fs-xs); }
+.nav-total { display: flex; align-items: baseline; gap: clamp(4px, 1vmin, 8px); color: var(--no-green-dim); min-width: 0; }
+.nav-total-d { font-size: var(--fs-sm); }
+.nav-total-t { font-size: var(--fs-xs); }
+.grow { flex: 1 1 auto; }
+.nav-acts { display: flex; align-items: center; gap: var(--gap); margin-left: auto; flex: none; }
 
-/* ── system toggles ────────────────────────────────────────────────────── */
-.toggles { display: flex; gap: 8px; }
+/* ── system toggles ────────────────────────────────────────────────────────────────────── */
+.toggles { display: flex; flex-wrap: wrap; gap: var(--gap); flex: none; }
 .fbw-lock { display: none; }
-#t-fbw:disabled .fbw-lock { display: block; width: 18px; height: 18px; }
+#t-fbw:disabled .fbw-lock { display: block; }
 #t-fbw:disabled .fbw-wing { display: none; }
 .guard {
-  flex: 1; padding: 5px; border-radius: 6px; display: flex;
+  flex: 1 1 92px; min-width: 0; padding: 4px; border-radius: 6px; display: flex;
   background: repeating-linear-gradient(-45deg, var(--no-amber) 0 7px, var(--no-bg) 7px 14px);
 }
-.guard .lit { height: 62px; border: 0; border-radius: 3px; gap: 8px; }
-.guard .lit .bar { width: 44px; }
+.guard .lit { flex: 1 1 auto; height: auto; border: 0; border-radius: 3px; gap: clamp(4px, 1vmin, 8px); }
+.guard .lit .bar { width: clamp(30px, 6vmin, 44px); }
 .guard:has(:disabled) { opacity: 0.35; }
 
-/* ── footer ────────────────────────────────────────────────────────────── */
+/* ── footer ────────────────────────────────────────────────────────────────────────────── */
 .footer {
-  display: flex; justify-content: space-between; align-items: center;
-  font-size: 13px; letter-spacing: 2px; color: var(--no-green-dim);
+  grid-area: foot;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 4px clamp(10px, 2vmin, 24px);
+  font-size: var(--fs-xs); letter-spacing: 1px; color: var(--no-green-dim);
 }
-.link { display: flex; align-items: center; gap: 8px; }
+.link { display: flex; align-items: center; gap: clamp(5px, 1.2vmin, 8px); }
 .link.warn { color: var(--no-amber); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--no-gray); }
 .dot.ok { background: var(--no-green); }
@@ -188,39 +239,207 @@ button:not(:disabled):active { background-color: rgba(var(--no-green-rgb), 0.18)
 .als-text { color: var(--no-white-dim); }
 .mp-note { color: var(--no-amber); }
 
-/* ── link states ───────────────────────────────────────────────────────── */
+/* ── link states ───────────────────────────────────────────────────────────────────────── */
 /* Without a working link (or with no aircraft) the controls fade and a notice says why, rather
    than the page silently showing dashes (plan, Phase 1 footer). */
 .notice {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   background: var(--no-bg); border: 1px solid var(--no-amber); color: var(--no-amber);
-  padding: 16px 26px; font-size: 20px; letter-spacing: 2px; text-align: center;
-  line-height: 1.6; white-space: pre-line; max-width: 80%;
+  padding: clamp(10px, 2vmin, 18px) clamp(16px, 3vmin, 28px);
+  font-size: clamp(14px, 2.4vmin, 22px); letter-spacing: 1px; text-align: center;
+  line-height: 1.6; white-space: pre-line; max-width: 86%;
 }
-body.unlinked .hdg-row, body.unlinked .mid, body.unlinked .nav-strip, body.unlinked .toggles { opacity: 0.2; pointer-events: none; }
+body.unlinked .hdg-row, body.unlinked .mid, body.unlinked .side { opacity: 0.2; pointer-events: none; }
 
-/* ── keypad ────────────────────────────────────────────────────────────── */
+/* ── tall panes (~1:3 up to 4:5, or any narrow window) ────────────────────────────────────
+   Keeps the 1:1 cockpit row: narrower speed/altitude columns with the centre (roll limit, AP
+   ring, APPLY/SYNC) still between them, so the page reads the same at any aspect. */
+@media (max-aspect-ratio: 4/5), (max-width: 460px) {
+  .stage {
+    --ring: clamp(120px, 34vmin, 190px);
+    --bank-w: clamp(88px, 26vmin, 160px);
+  }
+  /* Same cockpit row as 1:1, just with the tape columns taking a quarter each and the centre
+     keeping the middle: the roll limit, AP ring and APPLY/SYNC sit between the tapes. */
+  .mid {
+    grid-template-columns: minmax(84px, 27%) minmax(0, 1fr) minmax(88px, 28%);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "spd ctr alt";
+  }
+  .centre { justify-content: center; gap: clamp(8px, 2.4vh, 24px); }
+  .bank-row { width: 100%; }
+  .bank-row .bank { flex: 1 1 0; width: 0; max-width: var(--bank-w); }
+  .apply-row { width: 100%; gap: clamp(4px, 1vmin, 8px); }
+  .apply-row .act-apply, .apply-row .act-sync {
+    width: auto; flex: 1 1 0; min-width: 0; padding: 0 4px;
+    font-size: var(--fs-sm); letter-spacing: 1px;
+  }
+
+  .nav-strip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "nav pips"
+      "info info"
+      "acts acts";
+    align-items: center;
+    row-gap: var(--gap);
+  }
+  #nav { grid-area: nav; }
+  .pips { grid-area: pips; }
+  .nav-info { grid-area: info; flex-direction: row; align-items: baseline; gap: 2px clamp(10px, 3vmin, 20px); }
+  .nav-acts { grid-area: acts; justify-self: stretch; justify-content: space-between; margin-left: 0; }
+  .grow { display: none; }
+  .toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lit-col { height: clamp(52px, 9vmin, 76px); }
+}
+
+/* Very narrow panes (an iPad MFD pane is only ~218 CSS px wide at 2x). The 1:1 row still applies,
+   but every control has to shrink: a compact three-column cockpit rather than a stacked fallback,
+   so the roll limit, AP ring and APPLY/SYNC stay between the two tapes like the square layout. */
+@media (max-width: 340px) {
+  .stage {
+    --gap: clamp(3px, 1.2vmin, 5px);
+    --fs-xs: clamp(7px, 2.4vmin, 9px);
+    --fs-sm: clamp(8px, 2.8vmin, 11px);
+    --fs-md: clamp(9px, 3.4vmin, 13px);
+    --fs-lg: clamp(10px, 4vmin, 16px);
+    --key-h: clamp(26px, 8.5vmin, 34px);
+    --key-hl: clamp(30px, 10vmin, 42px);
+    --edge-key-w: clamp(26px, 11vmin, 40px);
+    --ring: clamp(64px, 34vmin, 110px);
+    --bank-w: clamp(40px, 26vmin, 90px);
+  }
+  .mid { grid-template-columns: minmax(0, 24%) minmax(0, 1fr) minmax(0, 25%); }
+  .hdg-row { height: clamp(46px, 14vmin, 56px); gap: clamp(2px, 1vmin, 4px); }
+  .key-tall { width: clamp(20px, 8vmin, 30px); }
+  .key-sq { width: clamp(18px, 7vmin, 26px); height: clamp(18px, 7vmin, 26px); }
+  /* Roll limit: the gauge takes the full centre width, with its two steppers on a row underneath
+     instead of squeezing it from the left and right. */
+  .bank-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "bank bank"
+      "dn up";
+    justify-items: center;
+    align-items: center;
+    column-gap: 6px; row-gap: 2px;
+    width: 100%;
+  }
+  .bank-row .bank { grid-area: bank; width: 100%; max-width: none; height: auto; flex: none; }
+  .bank-key { width: clamp(22px, 8vmin, 28px); height: clamp(22px, 8vmin, 28px); }
+  #bank-dn { grid-area: dn; }
+  #bank-up { grid-area: up; }
+  .tgt-read { height: clamp(20px, 6.5vmin, 26px); gap: 3px; }
+  .kp-ico { width: 10px; height: 10px; }
+  .seg button { height: clamp(20px, 6.5vmin, 26px); }
+  .lit-row { height: clamp(26px, 8.5vmin, 34px); padding: 0 4px; gap: 3px; }
+  .lit-row .bar { width: 4px; height: 14px; }
+  .lit-col { height: clamp(38px, 12vmin, 48px); gap: 3px; }
+  .lit-lbl { gap: 3px; letter-spacing: 0; }
+  .lit-col .bar { width: clamp(22px, 8vmin, 34px); height: 4px; }
+  .guard { padding: 2px; border-radius: 4px; }
+  .guard .lit { border-radius: 2px; }
+  .ico { width: clamp(12px, 4vmin, 18px); height: clamp(12px, 4vmin, 18px); }
+  .ico-md { width: clamp(14px, 4.6vmin, 20px); height: clamp(14px, 4.6vmin, 20px); }
+  .pips { width: clamp(60px, 32vmin, 100px); height: clamp(18px, 6vmin, 26px); }
+  .apply-row { gap: 3px; }
+  .apply-row .act-apply, .apply-row .act-sync { height: clamp(26px, 9vmin, 34px); gap: 3px; letter-spacing: 0; }
+  /* APPLY carries the pending badge, so give it a wider share and keep the badge inside the key. */
+  .apply-row .act-apply { flex: 1.25 1 0; }
+  .apply-row .act-sync { flex: 0.75 1 0; }
+  .apply-row .ico { width: 10px; height: 10px; }
+  .badge { min-width: 13px; height: 13px; border-radius: 7px; font-size: 8px; }
+  /* Keep the engaged ring's glow inside its column, or it washes over the tape readouts. */
+  .ap-ring.engaged { box-shadow: 0 0 10px rgba(var(--no-green-rgb), 0.3), inset 0 0 10px rgba(var(--no-green-rgb), 0.15); }
+  .nav-strip { row-gap: 3px; padding: 2px 0; }
+  .footer { gap: 2px 8px; }
+  .notice { font-size: 12px; padding: 8px 10px; }
+  .keypad { padding: 8px; gap: 6px; }
+  .kp-display { height: 40px; font-size: 22px; }
+  .kp-grid .key { height: 40px; font-size: 16px; }
+  .kp-actions .key { height: 38px; font-size: 12px; }
+}
+
+/* ── wide panes (6:5 and up) ──────────────────────────────────────────────────────────────
+   The nav strip and system toggles move into a full-height right rail, so nothing is letterboxed:
+   the tapes grow with the height and the rail fills the width the square design left empty. */
+@media (min-aspect-ratio: 6/5) and (min-width: 1000px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 30%, 400px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "hdg side"
+      "mid side"
+      "foot foot";
+    /* The centre stays a stacked 1:1 cluster, scaled up as a unit to use the wide pane. */
+    --ring: clamp(160px, 38vmin, 520px);
+    --bank-w: clamp(150px, 36vmin, 540px);
+  }
+  .mid {
+    grid-template-columns: minmax(120px, 15%) minmax(0, 1fr) minmax(130px, 16%);
+  }
+  .centre .act-apply { width: clamp(130px, 24vmin, 260px); }
+  .centre .act-sync { width: clamp(100px, 18vmin, 200px); }
+  .side .nav-strip {
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap;
+    padding: var(--gap) 0;
+  }
+  .side .nav-strip .grow { display: none; }
+  .side .pips { width: 100%; max-width: 300px; align-self: center; }
+  .side .nav-info { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .side .nav-next-d { font-size: clamp(20px, 2.4vw, 34px); }
+  .side .nav-acts { display: grid; grid-template-columns: 1fr 1fr; margin-left: 0; }
+  .side .nav-acts .lit, .side .nav-acts .key { width: 100%; height: var(--key-h); }
+  /* One column: six big system buttons down the rail read as a stack and keep their labels a
+     usable size instead of floating in a half-empty two-column grid. */
+  .side .toggles {
+    flex: 1 1 auto; display: grid; grid-template-columns: 1fr; grid-auto-rows: minmax(52px, 1fr);
+    min-height: 0;
+  }
+  .side .toggles .lit-col { height: 100%; }
+  .side .toggles .guard { min-height: 0; }
+  .side .lit-lbl { font-size: clamp(13px, 1.5vmin, 18px); gap: 8px; }
+  .side .lit-col .bar { width: clamp(40px, 8vmin, 64px); height: 7px; }
+  .side .ico { width: clamp(20px, 2.6vmin, 30px); height: clamp(20px, 2.6vmin, 30px); }
+}
+
+/* Short panes (a landscape phone or a letterboxed game window): keep the AP ring and bank scale
+   small enough that the centre never overflows the mid row. */
+@media (max-height: 620px) and (min-width: 341px) {
+  .stage {
+    --ring: clamp(96px, 18vh, 160px);
+    --bank-w: clamp(80px, 16vh, 150px);
+    --key-h: clamp(32px, 7vh, 44px);
+  }
+  .hdg-row { height: clamp(44px, 11vh, 64px); }
+  .lit-col { height: clamp(44px, 9vh, 60px); }
+}
+
+/* ── keypad ────────────────────────────────────────────────────────────────────────────── */
 .keypad-scrim {
   position: absolute; inset: 0; background: rgba(0, 0, 0, 0.72);
   display: flex; align-items: center; justify-content: center;
 }
 .keypad-scrim[hidden] { display: none; }
 .keypad {
-  width: 360px; padding: 20px; background: var(--no-bg);
+  width: min(360px, 92vw); max-height: 94%; overflow: auto;
+  padding: clamp(12px, 2vmin, 20px); background: var(--no-bg);
   border: 1px solid var(--no-green-dark); border-radius: 6px;
-  display: flex; flex-direction: column; gap: 12px;
+  display: flex; flex-direction: column; gap: clamp(8px, 1.4vmin, 12px);
 }
-.kp-title { font-size: 16px; letter-spacing: 3px; color: var(--no-green-dim); }
+.kp-title { font-size: var(--fs-sm); letter-spacing: 2px; color: var(--no-green-dim); }
 .kp-display {
-  height: 64px; padding: 0 14px; border: 1px solid var(--no-amber); border-radius: 4px;
-  display: flex; align-items: center; justify-content: flex-end; font-size: 34px; color: var(--no-amber);
+  height: clamp(48px, 8vmin, 64px); padding: 0 14px; border: 1px solid var(--no-amber); border-radius: 4px;
+  display: flex; align-items: center; justify-content: flex-end; font-size: clamp(24px, 4vmin, 34px); color: var(--no-amber);
 }
 .kp-display.bad { border-color: var(--no-red); color: var(--no-red); }
-.kp-error { height: 16px; font-size: 13px; letter-spacing: 1px; color: var(--no-red); }
-.kp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.kp-grid .key { height: 60px; font-size: 24px; }
-.kp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kp-actions .key { height: 56px; font-size: 18px; letter-spacing: 3px; }
+.kp-error { height: 16px; font-size: var(--fs-xs); letter-spacing: 1px; color: var(--no-red); }
+.kp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, 1.2vmin, 10px); }
+.kp-grid .key { height: clamp(46px, 7.2vmin, 60px); font-size: clamp(18px, 3vmin, 24px); }
+.kp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(6px, 1.2vmin, 10px); }
+.kp-actions .key { height: clamp(44px, 6.5vmin, 56px); font-size: var(--fs-md); letter-spacing: 2px; }
 
 /* No-mission state, shared .mfd-empty (theme.css), same convention as NOXMFD's simple pages. */
 #no-mission { display: none; }
