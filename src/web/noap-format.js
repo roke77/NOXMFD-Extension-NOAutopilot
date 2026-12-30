@@ -54,7 +54,7 @@
   const mach = (m) => fin(m) ? 'M' + m.toFixed(2) : DASH;
   const deg3 = (d) => fin(d) ? String(Math.round(((d % 360) + 360) % 360) % 360).padStart(3, '0') : DASH;
   const roll = (d) => fin(d) ? String(Math.round(d)) : DASH;
-  const dist = (m, metric) => fin(m) ? (metric ? (m / 1000).toFixed(1) + ' KM' : (m * NM_PER_M).toFixed(1) + ' NM') : DASH;
+  const dist = (m, metric) => fin(m) ? (metric ? (m / 1000).toFixed(1) + ' km' : (m * NM_PER_M).toFixed(1) + ' nm') : DASH;
 
   // Flight time to cover distM at speedMs, as m:ss or h:mm:ss; none below 1 m/s (parked, hovering).
   function eta(distM, speedMs) {

@@ -9,8 +9,8 @@ assert.strictEqual(F.spd(100, false), '194');
 assert.strictEqual(F.spd(100, true), '360');
 assert.strictEqual(F.vs(10, false), '1,969');
 assert.strictEqual(F.vs(10, true), '10');
-assert.strictEqual(F.dist(1852, false), '1.0 NM');
-assert.strictEqual(F.dist(1500, true), '1.5 KM');
+assert.strictEqual(F.dist(1852, false), '1.0 nm');
+assert.strictEqual(F.dist(1500, true), '1.5 km');
 assert.strictEqual(F.mach(0.853), 'M0.85');
 
 // Headings wrap into 000-359 with a zero-padded three-digit form.
